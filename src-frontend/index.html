@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Keystroke Dynamics Collector</title>
+    <style>
+        /* Prosty styl "Hacker/Dark Mode" */
+        body {
+            background-color: #1e1e1e;
+            color: #d4d4d4;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1 { color: #569cd6; }
+
+        .container {
+            width: 80%;
+            max-width: 800px;
+        }
+
+        /* Obszar z tekstem do przepisania */
+        #prompt-display {
+            background-color: #252526;
+            padding: 15px;
+            border-left: 5px solid #569cd6;
+            margin-bottom: 20px;
+            font-size: 1.2em;
+            color: #ce9178;
+            user-select: none; /* Żeby nie można było łatwo skopiować */
+        }
+
+        /* Pole do pisania */
+        textarea {
+            width: 100%;
+            height: 150px;
+            background-color: #3c3c3c;
+            color: #fff;
+            border: 1px solid #007acc;
+            padding: 10px;
+            font-family: inherit;
+            font-size: 1.1em;
+            resize: none;
+            outline: none;
+        }
+
+        textarea:focus {
+            box-shadow: 0 0 10px rgba(0, 122, 204, 0.5);
+        }
+
+        .controls {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            background-color: #007acc;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: background 0.2s;
+        }
+
+        button:hover { background-color: #005a9e; }
+        button:disabled { background-color: #555; cursor: not-allowed; }
+
+        /* Podgląd JSONa (dla celów deweloperskich) */
+        #debug-console {
+            margin-top: 30px;
+            background-color: #000;
+            color: #0f0;
+            padding: 10px;
+            width: 100%;
+            height: 200px;
+            overflow-y: scroll;
+            font-size: 0.8em;
+            border: 1px solid #333;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Behawioralny Kolektor Danych</h1>
+        
+        <div id="prompt-display">
+            The quick brown fox jumps over the lazy dog.
+        </div>
+
+        <textarea id="input-area" placeholder="Kliknij tutaj i zacznij pisać powyższy tekst..."></textarea>
+        
+        <div class="controls">
+            <button id="btn-send">Wyślij Dane do API</button>
+            <button id="btn-clear" style="background-color: #d9534f;">Wyczyść</button>
+        </div>
+
+        <h3>Podgląd "Live" (To co widzi program):</h3>
+        <div id="debug-console">Oczekiwanie na input...</div>
+    </div>
+
+    <script>
+        // --- ZMIENNE ---
+        const inputArea = document.getElementById('input-area');
+        const debugConsole = document.getElementById('debug-console');
+        const btnSend = document.getElementById('btn-send');
+        const btnClear = document.getElementById('btn-clear');
+        
+        // Bufor na zdarzenia
+        let eventsBuffer = [];
+
+        // --- FUNKCJE ---
+
+        // 1. Główna funkcja zbierająca
+        function handleKeyEvent(e) {
+            // Ignorujemy zdarzenia, które nie są istotne (np. ruch myszką, jeśli by był)
+            // Ale w textarea interesuje nas prawie wszystko.
+            
+            const eventData = {
+                key: e.key,          // Np. "a", "Enter", "Shift"
+                code: e.code,        // Np. "KeyA", "ShiftLeft" (przydatne!)
+                type: e.type,        // "keydown" lub "keyup"
+                timestamp: performance.now() // Bardzo precyzyjny czas w ms
+            };
+
+            eventsBuffer.push(eventData);
+
+            // Wyświetl w konsoli debugowania (ostatnie 5 zdarzeń)
+            updateDebugConsole(eventData);
+        }
+
+        // 2. Aktualizacja podglądu HTML
+        function updateDebugConsole(lastEvent) {
+            const jsonString = JSON.stringify(lastEvent);
+            const logItem = `<div>[${eventsBuffer.length}] ${jsonString}</div>`;
+            debugConsole.innerHTML = logItem + debugConsole.innerHTML;
+        }
+
+        // 3. Wysyłanie do backendu (Symulacja)
+        async function sendDataToBackend() {
+            if (eventsBuffer.length === 0) {
+                alert("Brak danych do wysłania!");
+                return;
+            }
+
+            console.log("Wysyłanie...", eventsBuffer);
+
+            // UWAGA: Tutaj podmienisz URL na swój lokalny backend C#
+            // Np. 'http://localhost:5000/api/training/submit'
+            const apiUrl = 'http://localhost:5198/api/test/submit'; 
+
+            try {
+                // Symulujemy wysyłkę (odkomentuj fetch poniżej, gdy postawisz C#)
+                /*
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(eventsBuffer)
+                });
+                const result = await response.json();
+                console.log("Sukces:", result);
+                */
+                
+                alert(`Gotowy do wysłania paczki ${eventsBuffer.length} zdarzeń!\n(Sprawdź konsolę przeglądarki F12)`);
+                
+            } catch (error) {
+                console.error("Błąd wysyłania:", error);
+                alert("Błąd połączenia z API (szczegóły w konsoli F12)");
+            }
+        }
+
+        // 4. Czyszczenie
+        function clearData() {
+            eventsBuffer = [];
+            inputArea.value = "";
+            debugConsole.innerHTML = "Wyczyszczono bufor.";
+            inputArea.focus();
+        }
+
+        // --- LISTENERY ---
+        // Nasłuchujemy bezpośrednio na polu tekstowym
+        inputArea.addEventListener('keydown', handleKeyEvent);
+        inputArea.addEventListener('keyup', handleKeyEvent);
+
+        btnSend.addEventListener('click', sendDataToBackend);
+        btnClear.addEventListener('click', clearData);
+
+    </script>
+</body>
+</html>

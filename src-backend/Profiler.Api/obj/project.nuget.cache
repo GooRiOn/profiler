@@ -1,11 +1,15 @@
 {
   "version": 2,
-  "dgSpecHash": "VtnoHq5IwhY=",
+  "dgSpecHash": "7HB6iDZieGQ=",
   "success": true,
-  "projectFilePath": "C:\\Users\\Micha\\RiderProjects\\profiler\\src-backend\\Profiler.Api\\Profiler.Api.csproj",
+  "projectFilePath": "/home/magiccactus/RiderProjects/profiler/src-backend/Profiler.Api/Profiler.Api.csproj",
   "expectedPackageFiles": [
-    "C:\\Users\\Micha\\.nuget\\packages\\microsoft.aspnetcore.openapi\\9.0.3\\microsoft.aspnetcore.openapi.9.0.3.nupkg.sha512",
-    "C:\\Users\\Micha\\.nuget\\packages\\microsoft.openapi\\1.6.17\\microsoft.openapi.1.6.17.nupkg.sha512"
+    "/home/magiccactus/.nuget/packages/microsoft.extensions.apidescription.server/10.0.0/microsoft.extensions.apidescription.server.10.0.0.nupkg.sha512",
+    "/home/magiccactus/.nuget/packages/microsoft.openapi/2.3.0/microsoft.openapi.2.3.0.nupkg.sha512",
+    "/home/magiccactus/.nuget/packages/swashbuckle.aspnetcore/10.0.1/swashbuckle.aspnetcore.10.0.1.nupkg.sha512",
+    "/home/magiccactus/.nuget/packages/swashbuckle.aspnetcore.swagger/10.0.1/swashbuckle.aspnetcore.swagger.10.0.1.nupkg.sha512",
+    "/home/magiccactus/.nuget/packages/swashbuckle.aspnetcore.swaggergen/10.0.1/swashbuckle.aspnetcore.swaggergen.10.0.1.nupkg.sha512",
+    "/home/magiccactus/.nuget/packages/swashbuckle.aspnetcore.swaggerui/10.0.1/swashbuckle.aspnetcore.swaggerui.10.0.1.nupkg.sha512"
   ],
   "logs": []
 }
