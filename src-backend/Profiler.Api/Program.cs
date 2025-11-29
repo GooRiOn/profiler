@@ -1,4 +1,7 @@
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using Profiler.Api.abstractions;
 using Profiler.Api.DAL;
 using Profiler.Api.Services;
@@ -28,6 +31,23 @@ builder.Services.AddScoped<IFeatureExtractorService, FeatureExtractorService>();
 builder.Services.AddScoped<IModelTrainingService, ModelTrainingService>();
 
 builder.Services.AddSingleton<IModelPredictionService, ModelPredictionService>();
+
+builder.Services.AddScoped<IAuthService, AuthService>();
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = builder.Configuration["Jwt:Issuer"],
+            ValidAudience = builder.Configuration["Jwt:Audience"],
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]))
+        };
+    });
 
 builder.Services.AddControllers();
 
@@ -66,6 +86,7 @@ app.UseCors(policy => policy
     .AllowAnyMethod()
     .AllowAnyOrigin());
 
+app.UseAuthentication();
 app.UseAuthorization(); 
 
 app.MapControllers();

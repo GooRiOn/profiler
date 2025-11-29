@@ -11,11 +11,14 @@ public class ProfilerDbContext : DbContext
     }
 
     public DbSet<TypingSession> TypingSessions { get; set; }
+    public DbSet<User> Users { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.ApplyConfiguration(new TypingSessionConfiguration());
+    
+        modelBuilder.ApplyConfiguration(new UserConfiguration());
     }
 }

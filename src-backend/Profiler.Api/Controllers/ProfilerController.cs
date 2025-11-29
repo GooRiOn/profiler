@@ -1,7 +1,9 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Profiler.Api.DAL;
 using Profiler.Api.Entities;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
 using Profiler.Api.abstractions;
 using Profiler.Api.Dto;
 
@@ -28,38 +30,35 @@ namespace Profiler.Api.Controllers
             _predictionService = predictionService;
         }
 
-        // 1. ZAPIS SESJI (Gdy użytkownik jest zalogowany)
-        // POST: api/profiler/session
+        [Authorize] 
         [HttpPost("session")]
         public async Task<IActionResult> SubmitSession([FromBody] SubmitSessionRequest request)
         {
-            if (request.Events == null || request.Events.Count < 10)
-                return BadRequest("Zbyt krótka sesja, aby ją zapisać.");
+            var username = User.FindFirst(ClaimTypes.Name)?.Value 
+                           ?? User.FindFirst("unique_name")?.Value;
+
+            if (string.IsNullOrEmpty(username)) return Unauthorized();
 
             var session = new TypingSession
             {
                 Id = Guid.NewGuid(),
-                UserId = request.UserId ?? "Anonymous",
-                Platform = request.Platform ?? "Unknown",
-                CreatedAt = DateTime.UtcNow,
-                // Serializacja listy zdarzeń do JSON-a (baza PostgreSQL)
-                RawDataJson = JsonSerializer.Serialize(request.Events)
+                UserId = username, 
+                Platform = request.Platform,
+                RawDataJson = JsonSerializer.Serialize(request.Events),
+                CreatedAt = DateTime.UtcNow
             };
 
             _dbContext.TypingSessions.Add(session);
             await _dbContext.SaveChangesAsync();
 
-            return Ok(new { Message = "Sesja zapisana." });
+            return Ok(new { Message = "Sesja zapisana dla użytkownika: " + username });
         }
 
-        // 2. TRENOWANIE MODELU (Administrator lub Cron)
-        // POST: api/profiler/train
         [HttpPost("train")]
         public IActionResult TrainModel()
         {
             try
             {
-                // To może chwilę potrwać, w produkcji robi się to w tle (BackgroundService)
                 _trainingService.TrainAndSaveModel();
                 return Ok(new { Message = "Model został wytrenowany pomyślnie." });
             }
@@ -69,18 +68,14 @@ namespace Profiler.Api.Controllers
             }
         }
 
-        // 3. IDENTYFIKACJA (Tryb Incognito)
-        // POST: api/profiler/identify
         [HttpPost("identify")]
         public IActionResult IdentifyUser([FromBody] SubmitSessionRequest request)
         {
             if (request.Events == null || request.Events.Count < 5)
                 return BadRequest("Za mało danych, by kogoś rozpoznać.");
 
-            // Krok 1: Zamień surowe klawisze na wektor 50 cech
             var features = _featureExtractor.ExtractFeatures(request.Events);
 
-            // Krok 2: Zapytaj model ML, kto to jest
             var result = _predictionService.IdentifyUser(features);
 
             if (result.IsAuthenticated)
@@ -88,7 +83,7 @@ namespace Profiler.Api.Controllers
                 return Ok(new 
                 { 
                     User = result.PredictedUser, 
-                    Confidence = result.Confidence * 100, // Procenty
+                    Confidence = result.Confidence * 100, 
                     Message = $"Rozpoznano użytkownika: {result.PredictedUser}"
                 });
             }

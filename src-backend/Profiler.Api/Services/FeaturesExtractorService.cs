@@ -15,7 +15,6 @@ namespace Profiler.Api.Services
 
             var sortedEvents = rawEvents.OrderBy(x => x.Timestamp).ToList();
 
-            // Słowniki tymczasowe do zbierania danych
             var keyDwellSums = new Dictionary<string, List<float>>();
             var digraphFlightSums = new Dictionary<string, List<float>>();
             var activeKeys = new Dictionary<string, long>();
@@ -23,13 +22,11 @@ namespace Profiler.Api.Services
             var validDwellTimes = new List<float>();
             var validFlightTimes = new List<float>();
 
-            // --- 1. Analiza surowych danych (Logika identyczna jak wcześniej) ---
             
-            // DWELL TIME
             foreach (var ev in sortedEvents)
             {
                 string key = ev.Key.ToLower();
-                if (key == " ") key = "Space"; // Ujednolicenie spacji
+                if (key == " ") key = "Space";
 
                 if (ev.Type == "keydown")
                 {
@@ -49,7 +46,6 @@ namespace Profiler.Api.Services
                 }
             }
 
-            // FLIGHT TIME
             var downEvents = sortedEvents.Where(x => x.Type == "keydown").ToList();
             for (int i = 0; i < downEvents.Count - 1; i++)
             {
@@ -73,7 +69,6 @@ namespace Profiler.Api.Services
                 }
             }
 
-            // --- 2. Budowanie płaskiego obiektu (Mapowanie na 50 cech) ---
             
             var input = new ProfilingModelInput
             {
@@ -82,26 +77,21 @@ namespace Profiler.Api.Services
                 MeanFlightTime = validFlightTimes.Any() ? (float)validFlightTimes.Average() : 0,
             };
 
-            // Obliczanie KPM
             double totalMins = (sortedEvents.Last().Timestamp - sortedEvents.First().Timestamp) / 60000.0;
             if (totalMins > 0) input.TypingSpeedKPM = (float)((sortedEvents.Count / 2) / totalMins);
 
-            // Helper: Pobiera średnią dla klucza lub zwraca średnią globalną (fallback)
             float GetDwell(string k) => 
                 keyDwellSums.ContainsKey(k.ToLower()) ? (float)keyDwellSums[k.ToLower()].Average() : input.MeanDwellTime;
 
             float GetFlight(string d) => 
                 digraphFlightSums.ContainsKey(d) ? (float)digraphFlightSums[d].Average() : input.MeanFlightTime;
 
-            // Mapowanie Dwell Time (5 kluczowych)
             input.Dwell_Space = GetDwell("Space");
             input.Dwell_E = GetDwell("e");
             input.Dwell_T = GetDwell("t");
             input.Dwell_A = GetDwell("a");
             input.Dwell_O = GetDwell("o");
 
-            // Mapowanie Flight Time (42 digramy)
-            // Używamy helpera GetFlight, który wstawi MeanFlightTime jeśli digram nie wystąpił
             input.Flight_TH = GetFlight("t-h");
             input.Flight_HE = GetFlight("h-e");
             input.Flight_IN = GetFlight("i-n");

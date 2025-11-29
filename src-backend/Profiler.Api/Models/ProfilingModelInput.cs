@@ -4,25 +4,19 @@ namespace Profiler.Api.Models
 {
     public class ProfilingModelInput
     {
-        // To jest to, co przewidujemy (Label) - czyli Nick użytkownika
         [ColumnName("Label")]
         public string UserId { get; set; }
 
-        // --- 1. GLOBALNE (3 cechy) ---
         public float MeanDwellTime { get; set; }
         public float MeanFlightTime { get; set; }
         public float TypingSpeedKPM { get; set; }
 
-        // --- 2. DWELL TIME dla najczęstszych klawiszy (5 cech) ---
-        // Space jest najważniejsza - każdy ma inny rytm spacji
         public float Dwell_Space { get; set; }
         public float Dwell_E { get; set; }
         public float Dwell_T { get; set; }
         public float Dwell_A { get; set; }
         public float Dwell_O { get; set; }
 
-        // --- 3. FLIGHT TIME dla najczęstszych digramów (42 cechy) ---
-        // Kolejność wg częstotliwości występowania w angielskim
         public float Flight_TH { get; set; }
         public float Flight_HE { get; set; }
         public float Flight_IN { get; set; }

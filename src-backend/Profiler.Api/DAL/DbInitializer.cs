@@ -18,7 +18,6 @@ namespace Profiler.Api.DAL
         {
             context.Database.EnsureCreated();
 
-            // Jeśli baza nie jest pusta, wychodzimy
             if (context.TypingSessions.Any())
             {
                 return;
@@ -27,24 +26,19 @@ namespace Profiler.Api.DAL
             var sessions = new List<TypingSession>();
             var random = new Random();
 
-            // Definicja użytkowników i ich charakterystyki
-            // baseDelay: średni czas (ms) między akcjami (im mniejszy, tym szybszy użytkownik)
-            // variance: jak bardzo "szarpie" rytm (im większe, tym bardziej nieregularne pisanie)
             var users = new[]
             {
-                new { Nick = "test1", BaseDelay = 40, Variance = 5 },   // Bardzo szybki, stabilny (Pro)
-                new { Nick = "test2", BaseDelay = 70, Variance = 15 },  // Szybki, lekko chaotyczny
-                new { Nick = "test3", BaseDelay = 100, Variance = 10 }, // Średni
-                new { Nick = "test4", BaseDelay = 140, Variance = 30 }, // Wolny, niestabilny
-                new { Nick = "test5", BaseDelay = 200, Variance = 50 }  // Bardzo wolny (Senior/Dziadek)
+                new { Nick = "test1", BaseDelay = 40, Variance = 5 },   
+                new { Nick = "test2", BaseDelay = 70, Variance = 15 },  
+                new { Nick = "test3", BaseDelay = 100, Variance = 10 }, 
+                new { Nick = "test4", BaseDelay = 140, Variance = 30 }, 
+                new { Nick = "test5", BaseDelay = 200, Variance = 50 }  
             };
 
             foreach (var user in users)
             {
-                // Generujemy po 10 sesji dla każdego użytkownika
                 for (int i = 0; i < 10; i++)
                 {
-                    // Pobieramy tekst cyklicznie lub losowo
                     string textToType = SampleTexts[i % SampleTexts.Count];
 
                     sessions.Add(CreateDummySession(
@@ -68,8 +62,6 @@ namespace Profiler.Api.DAL
 
             foreach (char c in text)
             {
-                // Symulacja DWELL TIME (wciśnięcie klawisza)
-                // Czas trzymania klawisza to zazwyczaj 50-150ms niezależnie od prędkości pisania
                 int dwellTime = 80 + random.Next(-20, 20); 
 
                 events.Add(new KeystrokeEvent
@@ -79,7 +71,6 @@ namespace Profiler.Api.DAL
                     Timestamp = currentTime
                 });
 
-                // Przesuwamy czas o czas trzymania
                 currentTime += dwellTime;
 
                 events.Add(new KeystrokeEvent
@@ -89,11 +80,8 @@ namespace Profiler.Api.DAL
                     Timestamp = currentTime
                 });
 
-                // Symulacja FLIGHT TIME (przerwa do następnego klawisza)
-                // To tutaj najbardziej widać różnicę między użytkownikami (baseDelay)
                 int flightTime = baseDelay + random.Next(-variance, variance);
                 
-                // Zabezpieczenie, żeby nie cofać się w czasie przy dużym variance
                 if (flightTime < 5) flightTime = 5; 
 
                 currentTime += flightTime;
@@ -103,7 +91,7 @@ namespace Profiler.Api.DAL
             {
                 Id = Guid.NewGuid(),
                 UserId = userId,
-                Platform = "Desktop", // Zakładamy, że testują na PC
+                Platform = "Desktop", 
                 CreatedAt = DateTime.UtcNow,
                 RawDataJson = JsonSerializer.Serialize(events)
             };

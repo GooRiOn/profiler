@@ -19,6 +19,19 @@ export const TypingTest = ({ mode }: { mode: 'train' | 'identify' }) => {
         startRecording();
     }, []);
 
+
+    const token = localStorage.getItem('token'); // Pobierz token
+
+await axios.post(`${API_URL}/session`, {
+    platform: 'Web Client',
+    events: collectedEvents
+}, {
+    headers: {
+        // Dołącz token do nagłówka
+        Authorization: `Bearer ${token}` 
+    }
+});
+
     const handleChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const value = e.target.value;
         setInputText(value);
