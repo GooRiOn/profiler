@@ -5,7 +5,7 @@ export interface KeystrokeEvent {
 }
 
 export interface SubmitSessionRequest {
-    userId?: string; // Opcjonalne dla Incognito
+    userId?: string;
     platform: string;
     events: KeystrokeEvent[];
 }

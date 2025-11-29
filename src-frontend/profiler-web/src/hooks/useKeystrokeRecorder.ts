@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
-import { KeystrokeEvent } from '../types';
+import type { KeystrokeEvent } from '../types';
 
 export const useKeystrokeRecorder = () => {
     const [events, setEvents] = useState<KeystrokeEvent[]>([]);

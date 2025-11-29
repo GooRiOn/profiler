@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Profiler.Api.Entities;
 
 namespace Profiler.Api.DAL
@@ -16,7 +17,7 @@ namespace Profiler.Api.DAL
 
         public static void Initialize(ProfilerDbContext context)
         {
-            context.Database.EnsureCreated();
+            context.Database.Migrate();
 
             if (context.TypingSessions.Any())
             {

@@ -10,7 +10,7 @@ export const Login = () => {
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
         try {
-            const res = await axios.post('http://localhost:5000/api/auth/login', {
+            const res = await axios.post('http://localhost:5198/api/auth/login', {
                 username, password
             });
             // Zapisujemy token w localStorage
@@ -25,7 +25,7 @@ export const Login = () => {
 
     const handleRegister = async () => {
         try {
-            await axios.post('http://localhost:5000/api/auth/register', {
+            await axios.post('http://localhost:5198/api/auth/register', {
                 username, password
             });
             alert('Zarejestrowano! Teraz się zaloguj.');
@@ -54,3 +54,4 @@ export const Login = () => {
         </div>
     );
 };
+
