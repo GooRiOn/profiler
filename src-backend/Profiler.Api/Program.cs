@@ -1,3 +1,6 @@
+using Microsoft.EntityFrameworkCore;
+using Profiler.Api.DAL;
+
 var builder = WebApplication.CreateBuilder(args);
 
 var myAllowSpecificOrigins = "_myAllowSpecificOrigins";
@@ -13,6 +16,8 @@ builder.Services.AddCors(options =>
         });
 });
 
+builder.Services.AddDbContext<ProfilerDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 builder.Services.AddControllers();
 
@@ -27,6 +32,21 @@ if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
+}
+
+using (var scope = app.Services.CreateScope())
+{
+    var services = scope.ServiceProvider;
+    try
+    {
+        var context = services.GetRequiredService<ProfilerDbContext>();
+        DbInitializer.Initialize(context);
+    }
+    catch (Exception ex)
+    {
+        var logger = services.GetRequiredService<ILogger<Program>>();
+        logger.LogError(ex, "Wystąpił błąd podczas inicjalizacji bazy danych.");
+    }
 }
 
 app.UseHttpsRedirection();
