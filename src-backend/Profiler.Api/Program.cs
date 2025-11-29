@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Profiler.Api.abstractions;
 using Profiler.Api.DAL;
+using Profiler.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,6 +20,14 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddDbContext<ProfilerDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+
+
+builder.Services.AddScoped<IFeatureExtractorService, FeatureExtractorService>();
+
+builder.Services.AddScoped<IModelTrainingService, ModelTrainingService>();
+
+builder.Services.AddSingleton<IModelPredictionService, ModelPredictionService>();
 
 builder.Services.AddControllers();
 
@@ -51,8 +61,10 @@ using (var scope = app.Services.CreateScope())
 
 app.UseHttpsRedirection();
 
-app.UseCors(myAllowSpecificOrigins);
-
+app.UseCors(policy => policy
+    .AllowAnyHeader()
+    .AllowAnyMethod()
+    .AllowAnyOrigin());
 
 app.UseAuthorization(); 
 

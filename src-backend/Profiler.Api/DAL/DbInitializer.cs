@@ -5,7 +5,6 @@ namespace Profiler.Api.DAL
 {
     public static class DbInitializer
     {
-        // Pula długich tekstów (> 25 słów) do losowania
         private static readonly List<string> SampleTexts = new()
         {
             "The quick brown fox jumps over the lazy dog but the dog was not really lazy it was just tired from running all day long in the beautiful park under the bright sun.",
