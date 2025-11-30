@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Profiler.Api.DAL;
 using Profiler.Api.Entities;
 using System.Text.Json;
@@ -15,19 +16,25 @@ namespace Profiler.Api.Controllers
     {
         private readonly ProfilerDbContext _dbContext;
         private readonly IFeatureExtractorService _featureExtractor;
-        private readonly IModelTrainingService _trainingService;
+        private readonly IServiceScopeFactory _scopeFactory;
         private readonly IModelPredictionService _predictionService;
+        private readonly IIdentificationSessionService _sessionService;
+        private readonly ILogger<ProfilerController> _logger;
 
         public ProfilerController(
             ProfilerDbContext dbContext,
             IFeatureExtractorService featureExtractor,
-            IModelTrainingService trainingService,
-            IModelPredictionService predictionService)
+            IServiceScopeFactory scopeFactory,
+            IModelPredictionService predictionService,
+            IIdentificationSessionService sessionService,
+            ILogger<ProfilerController> logger)
         {
             _dbContext = dbContext;
             _featureExtractor = featureExtractor;
-            _trainingService = trainingService;
+            _scopeFactory = scopeFactory;
             _predictionService = predictionService;
+            _sessionService = sessionService;
+            _logger = logger;
         }
 
         [Authorize]
@@ -51,6 +58,28 @@ namespace Profiler.Api.Controllers
             _dbContext.TypingSessions.Add(session);
             await _dbContext.SaveChangesAsync();
 
+            int count = await _dbContext.TypingSessions.CountAsync();
+            if (count % 10 == 0)
+            {
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        using (var scope = _scopeFactory.CreateScope())
+                        {
+                            var trainingService = scope.ServiceProvider.GetRequiredService<IModelTrainingService>();
+                            trainingService.TrainAndSaveModel();
+                        }
+                        
+                        _predictionService.ReloadModel();
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Background training failed.");
+                    }
+                });
+            }
+
             return Ok(new { message = "Session saved for user: " + username });
         }
 
@@ -59,8 +88,13 @@ namespace Profiler.Api.Controllers
         {
             try
             {
-                _trainingService.TrainAndSaveModel();
-                return Ok(new { message = "Model trained successfully." });
+                using (var scope = _scopeFactory.CreateScope())
+                {
+                    var trainingService = scope.ServiceProvider.GetRequiredService<IModelTrainingService>();
+                    trainingService.TrainAndSaveModel();
+                }
+                _predictionService.ReloadModel();
+                return Ok(new { message = "Model trained and reloaded successfully." });
             }
             catch (Exception ex)
             {
@@ -75,16 +109,40 @@ namespace Profiler.Api.Controllers
                 return BadRequest(new { message = "Not enough data to identify user." });
 
             var features = _featureExtractor.ExtractFeatures(request.Events);
+            var predictionResult = _predictionService.IdentifyUser(features);
 
-            var result = _predictionService.IdentifyUser(features);
+            if (string.IsNullOrEmpty(request.SessionId))
+            {
+                request.SessionId = Guid.NewGuid().ToString();
+            }
+
+            var modelLabels = _dbContext.Users
+                .Select(u => u.Username)
+                .OrderBy(u => u)
+                .ToArray();
+            
+            _logger.LogInformation($"Database Users ({modelLabels.Length}): {string.Join(", ", modelLabels)}");
+            _logger.LogInformation($"Model Probabilities ({predictionResult.AllProbabilities.Length}): {string.Join(", ", predictionResult.AllProbabilities)}");
+
+            var (bestUser, confidence, samples) = _sessionService.AddEvidence(
+                request.SessionId,
+                modelLabels,
+                predictionResult.AllProbabilities
+            );
+
+            float threshold = samples > 3 ? 0.75f : 0.90f;
+            bool isAuthenticated = confidence > threshold;
+            string status = isAuthenticated ? "Authenticated" : "Continue";
 
             return Ok(new IdentifyResponseDto
             {
-                User = result.IsAuthenticated ? result.PredictedUser : "Unknown",
-                Confidence = result.Confidence * 100,
-                Message = result.IsAuthenticated
-                    ? $"Identified user: {result.PredictedUser}"
-                    : "Could not identify user with sufficient confidence."
+                User = bestUser,
+                Confidence = confidence * 100,
+                Message = isAuthenticated 
+                    ? $"Identified user: {bestUser}" 
+                    : "Gathering more evidence...",
+                Status = status, 
+                SessionId = request.SessionId
             });
         }
     }

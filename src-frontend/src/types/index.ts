@@ -7,6 +7,8 @@ export interface KeystrokeEvent {
 export interface SubmitSessionRequest {
   platform: string;
   events: KeystrokeEvent[];
+  sessionId?: string;
+  userId?: string;
 }
 
 export interface User {
@@ -23,4 +25,6 @@ export interface IdentifyResponse {
   user: string;
   confidence: number;
   message: string;
+  status: string;
+  sessionId: string;
 }

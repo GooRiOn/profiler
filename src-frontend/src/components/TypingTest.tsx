@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { v4 as uuidv4 } from 'uuid';
 import { useAuth } from '../context/AuthContext';
 import { useKeystrokeCapture } from '../hooks/useKeystrokeCapture';
 import { profilerService } from '../services/api';
@@ -40,15 +41,25 @@ const TypingTest: React.FC = () => {
   const [identifyResult, setIdentifyResult] = useState<IdentifyResponse | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [testCount, setTestCount] = useState(0);
+  
+  const [testCount, setTestCount] = useState(() => {
+    const saved = localStorage.getItem('user_test_count');
+    return saved ? parseInt(saved, 10) : 0;
+  });
+
+  const [sessionId, setSessionId] = useState<string>('');
 
   const inputRef = useRef<HTMLInputElement>(null);
   const sentenceRef = useRef<HTMLDivElement>(null);
   const currentCharRef = useRef<HTMLSpanElement>(null);
   const hasStartedRef = useRef(false);
   const eventsRef = useRef(events);
+  const isSubmittingRef = useRef(false);
 
-  // Keep eventsRef in sync
+  useEffect(() => {
+    localStorage.setItem('user_test_count', testCount.toString());
+  }, [testCount]);
+
   useEffect(() => {
     eventsRef.current = events;
   }, [events]);
@@ -58,22 +69,37 @@ const TypingTest: React.FC = () => {
     return SENTENCES[randomIndex];
   }, []);
 
-  const resetTest = useCallback(() => {
+  useEffect(() => {
+      setSessionId(uuidv4());
+  }, []);
+
+  const resetTest = useCallback((fullReset = true) => {
     setCurrentSentence(getRandomSentence());
     setUserInput('');
     setTimeLeft(TEST_DURATION);
+    
+    isSubmittingRef.current = false;
+
     setIsRunning(false);
     setIsReady(true);
     setShowResults(false);
     setIdentifyResult(null);
     setError('');
-    clearEvents();
     hasStartedRef.current = false;
+    
+    if (fullReset) {
+        setSessionId(uuidv4());
+    } else {
+        setIsRunning(true);
+        startCapture();
+    }
+    
+    clearEvents();
     if (sentenceRef.current) {
       sentenceRef.current.scrollTop = 0;
     }
     setTimeout(() => inputRef.current?.focus(), 0);
-  }, [getRandomSentence, clearEvents]);
+  }, [getRandomSentence, clearEvents, startCapture]);
 
   const startTest = useCallback(() => {
     if (hasStartedRef.current) return;
@@ -84,14 +110,17 @@ const TypingTest: React.FC = () => {
   }, [startCapture]);
 
   const endTest = useCallback(async () => {
-    setIsRunning(false);
-    stopCapture();
-    setShowResults(true);
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
 
+    stopCapture();
     const currentEvents = eventsRef.current;
 
     if (currentEvents.length < 5) {
-      setError('Not enough typing data captured. Please try again.');
+      setIsRunning(false);
+      setShowResults(true);
+      setError('Zbyt mało danych. Spróbuj ponownie.');
+      isSubmittingRef.current = false; 
       return;
     }
 
@@ -101,23 +130,37 @@ const TypingTest: React.FC = () => {
       const sessionData = {
         platform: 'web',
         events: currentEvents,
+        sessionId: sessionId 
       };
 
       if (isAuthenticated) {
+        setIsRunning(false);
+        setShowResults(true);
         await profilerService.submitSession(sessionData);
         setTestCount((prev) => prev + 1);
       } else if (isIncognito) {
         const result = await profilerService.identifyUser(sessionData);
-        setIdentifyResult(result);
+        
+        if (result.status === 'Continue') {
+            resetTest(false);
+        } else {
+            setIsRunning(false);
+            setShowResults(true);
+            setIdentifyResult(result);
+        }
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to process typing data');
+      setIsRunning(false);
+      setShowResults(true);
+      setError(err.response?.data?.message || 'Błąd przetwarzania danych');
     } finally {
       setIsSubmitting(false);
+      if (!isIncognito && !isAuthenticated) {
+          isSubmittingRef.current = false;
+      }
     }
-  }, [isAuthenticated, isIncognito, stopCapture]);
+  }, [isAuthenticated, isIncognito, stopCapture, sessionId, resetTest]);
 
-  // Timer effect - using ref for endTest to avoid dependency issues
   const endTestRef = useRef(endTest);
   useEffect(() => {
     endTestRef.current = endTest;
@@ -151,7 +194,6 @@ const TypingTest: React.FC = () => {
     inputRef.current?.focus();
   }, [getRandomSentence]);
 
-  // Scroll to current character
   useEffect(() => {
     if (currentCharRef.current && sentenceRef.current) {
       const container = sentenceRef.current;
@@ -166,7 +208,7 @@ const TypingTest: React.FC = () => {
   }, [userInput]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (showResults) return;
+    if (showResults || isSubmitting) return;
     if (isReady && !isRunning) {
       startTest();
     }
@@ -174,7 +216,7 @@ const TypingTest: React.FC = () => {
   };
 
   const handleKeyDownWrapper = (e: React.KeyboardEvent) => {
-    if (showResults) return;
+    if (showResults || isSubmitting) return;
     if (isReady && !isRunning && e.key.length === 1) {
       startTest();
     }
@@ -182,7 +224,7 @@ const TypingTest: React.FC = () => {
   };
 
   const handleKeyUpWrapper = (e: React.KeyboardEvent) => {
-    if (showResults) return;
+    if (showResults || isSubmitting) return;
     handleKeyUp(e);
   };
 
@@ -238,10 +280,10 @@ const TypingTest: React.FC = () => {
           </span>
         </div>
         <div className="mode-indicator">
-          {isAuthenticated && <span className="mode training">Training Mode</span>}
-          {isIncognito && <span className="mode incognito">Incognito - Identify Mode</span>}
+          {isAuthenticated && <span className="mode training">Tryb Treningowy</span>}
+          {isIncognito && <span className="mode incognito">Tryb Incognito</span>}
           {!isAuthenticated && !isIncognito && (
-            <span className="mode guest">Guest Mode - Login to train</span>
+            <span className="mode guest">Tryb Gościa - Zaloguj się</span>
           )}
         </div>
       </div>
@@ -258,7 +300,7 @@ const TypingTest: React.FC = () => {
         onKeyDown={handleKeyDownWrapper}
         onKeyUp={handleKeyUpWrapper}
         className="typing-input"
-        disabled={showResults}
+        disabled={showResults || isSubmitting}
         autoComplete="off"
         autoCapitalize="off"
         autoCorrect="off"
@@ -267,12 +309,16 @@ const TypingTest: React.FC = () => {
       />
 
       {isReady && !showResults && (
-        <div className="start-hint">Start typing to begin the test...</div>
+        <div className="start-hint">Zacznij pisać, aby rozpocząć test...</div>
+      )}
+      
+      {isSubmitting && isIncognito && (
+         <div className="start-hint" style={{color: '#3498db'}}>Przetwarzanie segmentu, pisz dalej...</div>
       )}
 
       {showResults && (
         <div className="results">
-          <h3>Test Complete!</h3>
+          <h3>Test Zakończony!</h3>
           <div className="stats">
             <div className="stat">
               <span className="stat-value">{calculateWPM()}</span>
@@ -280,21 +326,19 @@ const TypingTest: React.FC = () => {
             </div>
             <div className="stat">
               <span className="stat-value">{calculateAccuracy()}%</span>
-              <span className="stat-label">Accuracy</span>
+              <span className="stat-label">Dokładność</span>
             </div>
             <div className="stat">
               <span className="stat-value">{eventsRef.current.length}</span>
-              <span className="stat-label">Keystrokes</span>
+              <span className="stat-label">Klawisze</span>
             </div>
           </div>
-
-          {isSubmitting && <p className="submitting">Analyzing typing pattern...</p>}
 
           {error && <p className="error">{error}</p>}
 
           {isAuthenticated && !error && !isSubmitting && (
             <p className="success">
-              Session #{testCount} recorded! Your typing pattern is being learned.
+              Sesja #{testCount} zapisana! Uczymy się twojego wzorca.
             </p>
           )}
 
@@ -303,25 +347,25 @@ const TypingTest: React.FC = () => {
               {identifyResult.user !== 'Unknown' ? (
                 <>
                   <p className="identified">
-                    Identified as: <strong>@{identifyResult.user}</strong>
+                    Zidentyfikowano jako: <strong>@{identifyResult.user}</strong>
                   </p>
                   <p className="confidence">
-                    Confidence: {identifyResult.confidence.toFixed(1)}%
+                    Pewność: {identifyResult.confidence.toFixed(1)}%
                   </p>
                 </>
               ) : (
                 <>
-                  <p className="not-identified">User not recognized</p>
+                  <p className="not-identified">Użytkownik nierozpoznany</p>
                   <p className="confidence">
-                    Confidence: {identifyResult.confidence.toFixed(1)}%
+                    Pewność: {identifyResult.confidence.toFixed(1)}%
                   </p>
                 </>
               )}
             </div>
           )}
 
-          <button className="start-btn" onClick={resetTest}>
-            Try Again
+          <button className="start-btn" onClick={() => resetTest(true)}>
+            Spróbuj Ponownie
           </button>
         </div>
       )}
@@ -329,10 +373,10 @@ const TypingTest: React.FC = () => {
       <div className="instructions">
         <p>
           {isAuthenticated
-            ? 'Type the sentence above. Your typing pattern will be recorded for training.'
+            ? 'Przepisz zdanie powyżej. Twój wzorzec pisania zostanie zapisany do treningu.'
             : isIncognito
-            ? 'Type the sentence above. We will try to identify you based on your typing pattern.'
-            : 'Login to train the model with your typing patterns, or go incognito to test identification.'}
+            ? 'Pisz w sposób ciągły. Będziemy analizować twój wzorzec w segmentach.'
+            : 'Zaloguj się, aby trenować model, lub przejdź do incognito, aby przetestować identyfikację.'}
         </p>
       </div>
     </div>
@@ -340,3 +384,4 @@ const TypingTest: React.FC = () => {
 };
 
 export default TypingTest;
+

@@ -12,7 +12,7 @@ namespace Profiler.Api.DAL.Configurations
 
             builder.Property(u => u.Username)
                 .IsRequired()
-                .HasMaxLength(50); 
+                .HasMaxLength(50);
 
             builder.HasIndex(u => u.Username)
                 .IsUnique();

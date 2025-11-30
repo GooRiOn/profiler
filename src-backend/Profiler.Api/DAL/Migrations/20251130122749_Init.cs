@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace Profiler.Api.Profiler.Api.DAL.Migrations
+namespace Profiler.Api.DAL.Migrations
 {
     /// <inheritdoc />
     public partial class Init : Migration
@@ -18,7 +18,7 @@ namespace Profiler.Api.Profiler.Api.DAL.Migrations
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     UserId = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
                     RawDataJson = table.Column<string>(type: "jsonb", nullable: false),
-                    Platform = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    Platform = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
                     CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false, defaultValueSql: "CURRENT_TIMESTAMP")
                 },
                 constraints: table =>
