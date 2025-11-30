@@ -1,18 +1,17 @@
 using Microsoft.AspNetCore.Mvc;
 using Profiler.Api.abstractions;
 using Profiler.Api.DAL;
+using Profiler.Api.Dto;
 using Profiler.Api.Entities;
 
 namespace Profiler.Api.Controllers
 {
-    public class LoginDto { public string Username { get; set; } public string Password { get; set; } }
-
     [ApiController]
     [Route("api/auth")]
     public class AuthController : ControllerBase
     {
         private readonly ProfilerDbContext _context;
-        private readonly IAuthService _authService; 
+        private readonly IAuthService _authService;
 
         public AuthController(ProfilerDbContext context, IAuthService authService)
         {
@@ -24,7 +23,7 @@ namespace Profiler.Api.Controllers
         public IActionResult Register([FromBody] LoginDto dto)
         {
             if (_context.Users.Any(u => u.Username == dto.Username))
-                return BadRequest("Użytkownik już istnieje.");
+                return BadRequest(new { message = "User already exists." });
 
             var user = new User
             {
@@ -37,7 +36,7 @@ namespace Profiler.Api.Controllers
             _context.Users.Add(user);
             _context.SaveChanges();
 
-            return Ok("Zarejestrowano pomyślnie.");
+            return Ok(new { message = "Registration successful." });
         }
 
         [HttpPost("login")]
@@ -45,10 +44,10 @@ namespace Profiler.Api.Controllers
         {
             var user = _context.Users.FirstOrDefault(u => u.Username == dto.Username);
             if (user == null || !_authService.VerifyPassword(dto.Password, user.PasswordHash))
-                return Unauthorized("Błędny login lub hasło.");
+                return Unauthorized(new { message = "Invalid username or password." });
 
             var token = _authService.GenerateJwtToken(user);
-            return Ok(new { Token = token, Username = user.Username });
+            return Ok(new LoginResponseDto { Token = token, Username = user.Username });
         }
     }
 }
