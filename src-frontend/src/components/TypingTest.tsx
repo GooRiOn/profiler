@@ -385,3 +385,8 @@ const TypingTest: React.FC = () => {
 
 export default TypingTest;
 
+
+
+
+
+
