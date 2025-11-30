@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.RateLimiting;
 using Profiler.Api.DAL;
 using Profiler.Api.Entities;
 using System.Text.Json;
@@ -12,6 +13,7 @@ namespace Profiler.Api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [EnableRateLimiting("ml")]
     public class ProfilerController : ControllerBase
     {
         private readonly ProfilerDbContext _dbContext;
@@ -116,13 +118,28 @@ namespace Profiler.Api.Controllers
                 request.SessionId = Guid.NewGuid().ToString();
             }
 
-            var modelLabels = _dbContext.Users
-                .Select(u => u.Username)
-                .OrderBy(u => u)
-                .ToArray();
-            
-            _logger.LogInformation($"Database Users ({modelLabels.Length}): {string.Join(", ", modelLabels)}");
-            _logger.LogInformation($"Model Probabilities ({predictionResult.AllProbabilities.Length}): {string.Join(", ", predictionResult.AllProbabilities)}");
+            // CRITICAL: Use labels from the model, not from database
+            // The model's probability array corresponds to its internal label ordering
+            var modelLabels = predictionResult.AllLabels;
+
+            if (modelLabels == null || modelLabels.Length == 0)
+            {
+                _logger.LogWarning("Model has no labels - it may not be trained yet");
+                return Ok(new IdentifyResponseDto
+                {
+                    User = "Unknown",
+                    Confidence = 0,
+                    Message = "Model not trained. Please train the model first.",
+                    Status = "Error",
+                    SessionId = request.SessionId
+                });
+            }
+
+            _logger.LogDebug("Model Labels ({LabelCount}): {Labels}",
+                modelLabels.Length, string.Join(", ", modelLabels));
+            _logger.LogDebug("Model Probabilities ({ProbCount}): {Probs}",
+                predictionResult.AllProbabilities.Length,
+                string.Join(", ", predictionResult.AllProbabilities.Select(p => p.ToString("F3"))));
 
             var (bestUser, confidence, samples) = _sessionService.AddEvidence(
                 request.SessionId,
@@ -138,10 +155,10 @@ namespace Profiler.Api.Controllers
             {
                 User = bestUser,
                 Confidence = confidence * 100,
-                Message = isAuthenticated 
-                    ? $"Identified user: {bestUser}" 
+                Message = isAuthenticated
+                    ? $"Identified user: {bestUser}"
                     : "Gathering more evidence...",
-                Status = status, 
+                Status = status,
                 SessionId = request.SessionId
             });
         }

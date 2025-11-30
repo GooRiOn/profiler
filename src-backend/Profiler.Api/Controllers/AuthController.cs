@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Profiler.Api.abstractions;
 using Profiler.Api.DAL;
 using Profiler.Api.Dto;
@@ -8,6 +9,7 @@ namespace Profiler.Api.Controllers
 {
     [ApiController]
     [Route("api/auth")]
+    [EnableRateLimiting("auth")]
     public class AuthController : ControllerBase
     {
         private readonly ProfilerDbContext _context;

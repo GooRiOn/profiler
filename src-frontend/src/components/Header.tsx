@@ -4,15 +4,33 @@ import './Header.css';
 
 interface HeaderProps {
   onAuthClick: () => void;
+  onAboutClick: () => void;
+  showAbout: boolean;
 }
 
-const Header: React.FC<HeaderProps> = ({ onAuthClick }) => {
+const Header: React.FC<HeaderProps> = ({ onAuthClick, onAboutClick, showAbout }) => {
   const { user, isAuthenticated, isIncognito, logout, setIncognito } = useAuth();
 
   return (
     <header className="header">
       <div className="header-left">
-        <h1 className="logo">profiler</h1>
+        <h1 className="logo" onClick={() => showAbout && onAboutClick()} style={{ cursor: showAbout ? 'pointer' : 'default' }}>
+          profiler
+        </h1>
+        <nav className="header-nav">
+          <button
+            className={`nav-btn ${!showAbout ? 'active' : ''}`}
+            onClick={() => showAbout && onAboutClick()}
+          >
+            typing test
+          </button>
+          <button
+            className={`nav-btn ${showAbout ? 'active' : ''}`}
+            onClick={() => !showAbout && onAboutClick()}
+          >
+            about
+          </button>
+        </nav>
       </div>
       <div className="header-right">
         {isIncognito && (
