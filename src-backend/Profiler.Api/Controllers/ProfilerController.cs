@@ -30,11 +30,11 @@ namespace Profiler.Api.Controllers
             _predictionService = predictionService;
         }
 
-        [Authorize] 
+        [Authorize]
         [HttpPost("session")]
         public async Task<IActionResult> SubmitSession([FromBody] SubmitSessionRequest request)
         {
-            var username = User.FindFirst(ClaimTypes.Name)?.Value 
+            var username = User.FindFirst(ClaimTypes.Name)?.Value
                            ?? User.FindFirst("unique_name")?.Value;
 
             if (string.IsNullOrEmpty(username)) return Unauthorized();
@@ -42,7 +42,7 @@ namespace Profiler.Api.Controllers
             var session = new TypingSession
             {
                 Id = Guid.NewGuid(),
-                UserId = username, 
+                UserId = username,
                 Platform = request.Platform,
                 RawDataJson = JsonSerializer.Serialize(request.Events),
                 CreatedAt = DateTime.UtcNow
@@ -51,7 +51,7 @@ namespace Profiler.Api.Controllers
             _dbContext.TypingSessions.Add(session);
             await _dbContext.SaveChangesAsync();
 
-            return Ok(new { Message = "Sesja zapisana dla użytkownika: " + username });
+            return Ok(new { message = "Session saved for user: " + username });
         }
 
         [HttpPost("train")]
@@ -60,11 +60,11 @@ namespace Profiler.Api.Controllers
             try
             {
                 _trainingService.TrainAndSaveModel();
-                return Ok(new { Message = "Model został wytrenowany pomyślnie." });
+                return Ok(new { message = "Model trained successfully." });
             }
             catch (Exception ex)
             {
-                return BadRequest(new { Error = ex.Message });
+                return BadRequest(new { error = ex.Message });
             }
         }
 
@@ -72,30 +72,20 @@ namespace Profiler.Api.Controllers
         public IActionResult IdentifyUser([FromBody] SubmitSessionRequest request)
         {
             if (request.Events == null || request.Events.Count < 5)
-                return BadRequest("Za mało danych, by kogoś rozpoznać.");
+                return BadRequest(new { message = "Not enough data to identify user." });
 
             var features = _featureExtractor.ExtractFeatures(request.Events);
 
             var result = _predictionService.IdentifyUser(features);
 
-            if (result.IsAuthenticated)
+            return Ok(new IdentifyResponseDto
             {
-                return Ok(new 
-                { 
-                    User = result.PredictedUser, 
-                    Confidence = result.Confidence * 100, 
-                    Message = $"Rozpoznano użytkownika: {result.PredictedUser}"
-                });
-            }
-            else
-            {
-                return Ok(new 
-                { 
-                    User = "Unknown", 
-                    Confidence = result.Confidence * 100,
-                    Message = "Nie udało się rozpoznać użytkownika z wystarczającą pewnością."
-                });
-            }
+                User = result.IsAuthenticated ? result.PredictedUser : "Unknown",
+                Confidence = result.Confidence * 100,
+                Message = result.IsAuthenticated
+                    ? $"Identified user: {result.PredictedUser}"
+                    : "Could not identify user with sufficient confidence."
+            });
         }
     }
 }

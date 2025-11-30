@@ -1,0 +1,78 @@
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 2rem;
+  background-color: #1e1e1e;
+  border-bottom: 1px solid #333;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+}
+
+.logo {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #e2b714;
+  margin: 0;
+  letter-spacing: 2px;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.username {
+  color: #888;
+  font-size: 0.9rem;
+}
+
+.incognito-badge {
+  background-color: #4a4a4a;
+  color: #fff;
+  padding: 0.3rem 0.6rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.header-btn {
+  background: transparent;
+  border: 1px solid #444;
+  color: #888;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: all 0.2s ease;
+}
+
+.header-btn:hover {
+  border-color: #666;
+  color: #fff;
+}
+
+.header-btn.primary {
+  background-color: #e2b714;
+  border-color: #e2b714;
+  color: #1e1e1e;
+}
+
+.header-btn.primary:hover {
+  background-color: #f5c518;
+  border-color: #f5c518;
+}
+
+.header-btn.incognito-btn {
+  border-color: #666;
+}
+
+.header-btn.incognito-btn.active {
+  background-color: #4a4a4a;
+  color: #fff;
+}
